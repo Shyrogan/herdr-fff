@@ -8,7 +8,7 @@ One key opens a picker over the window. It searches the repository of the focuse
 
 herdr-fff has two parts:
 
-- **A Herdr mod** (`mods/herdr-fff/`) draws the picker natively in the app, as a glass panel in the theme's colors. Its corners follow the radius of the layout's panes. Its search prompt uses the layout's `serif_font` (set by [herdr-glass](https://tangled.org/shyrogan.fr/herdr-glass)), or Crimson Pro when none is set.
+- **A Herdr mod** (`mods/herdr-fff/`) draws the picker natively in the app, as a glass panel in the theme's colors. Its corners follow the layout's `dialog_radius`, else the radius of its panes. Its search prompt uses the layout's `serif_font` (set by [herdr-glass](https://tangled.org/shyrogan.fr/herdr-glass)), or Crimson Pro when none is set.
 - **A binary** (`herdr-fff`) does the searching. The mod runs `herdr-fff search` for each query. The first search starts a small server that keeps each repository's fff index in memory and watches the repository for changes, so later searches answer in a few milliseconds. Client and server talk over a Unix socket, `$XDG_RUNTIME_DIR/herdr-fff.sock`. The server stops after an hour without a search.
 
 If you use fff.nvim, herdr-fff reads a copy of its frecency database (`~/.cache/nvim/fff_nvim`), so the files you open most in nvim rank first here too.

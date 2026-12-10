@@ -15,7 +15,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { appHome, exec, layout, settings, focused, home, props, closeOverlay, run, notify, theme } from "herdr";
+import { appHome, exec, layout, readTextFile, settings, focused, home, props, closeOverlay, run, notify, theme } from "herdr";
 
 const ROWS = 12;
 const ROW_HEIGHT = 30;
@@ -23,15 +23,29 @@ const ROW_HEIGHT = 30;
 // The glass panel: a dark tint with a rim that catches light toward the
 // bottom edge only, a serif prompt and rows only slightly lighter than the
 // panel, all in the theme's colors and the UI font.
-const INSET = 20;
+const INSET = 24;
 
-// The shown layout's look: its panes' corner radius, so the panel matches
-// the cards, and its `serif_font`, which herdr-glass sets.
+// The shown layout's look: its `dialog_radius`, else its panes' radius, so the
+// panel matches the cards, and its `serif_font`. herdr-glass sets both.
+// layout() drops keys Herdr doesn't know, so those two come from the layout's
+// file, read on each open and kept for the next one.
+let fileLook = {};
 function look() {
-  const root = layout() ?? {};
   const radius = (node) =>
     node?.content?.pane?.radius ?? (node?.children ?? []).map(radius).find((r) => r != null);
-  return { radius: radius(root) ?? 16, serif: root.serif_font ?? "Crimson Pro" };
+  return {
+    radius: fileLook.dialog_radius ?? radius(layout()) ?? 16,
+    serif: fileLook.serif_font ?? "Crimson Pro",
+  };
+}
+async function readLook() {
+  try {
+    const { layout: name } = JSON.parse((await exec("herdr-app", ["status"])).stdout);
+    const root = JSON.parse((await readTextFile(`${appHome()}/layouts/${name}.json`)) ?? "{}");
+    fileLook = { dialog_radius: root.dialog_radius, serif_font: root.serif_font };
+  } catch {
+    // No status or no file, as for Herdr's own layouts: keep the defaults.
+  }
 }
 // How long typing pauses before a search runs.
 const DEBOUNCE_MS = 30;
@@ -93,6 +107,10 @@ export default class Finder extends View {
     this.input.focus();
     // The overlay takes focus after init; take it back.
     cx.timer.after(100, () => this.input.focus());
+    cx.spawn(async (cx) => {
+      await readLook();
+      cx.notify();
+    });
     this.schedule(cx);
   }
 
@@ -258,7 +276,7 @@ export default class Finder extends View {
           .rounded(k.radius)
           .bg(t.popover)
           .p(INSET)
-          .gap(12)
+          .gap(16)
           .when(Boolean(settings().ui_font), (el) => el.font_family(settings().ui_font))
           .text_size(13)
           .text_color(t.foreground)
@@ -267,12 +285,12 @@ export default class Finder extends View {
             h_flex()
               .flex_none()
               .gap(8)
-              .pb(12)
+              .pb(16)
               .items_center()
               .border_b(1)
               .border_color(t.border)
-              .child(Input.new(this.input).flex_1().font_family(k.serif).font_weight(300).text_size(24).text_color(t.foreground))
-              .child(svg("mods/workspace-chrome/search.svg").size(18).flex_none().text_color(t.muted)),
+              .child(Input.new(this.input).flex_1().font_family(k.serif).font_weight(300).text_size(30).text_color(t.foreground))
+              .child(svg("mods/workspace-chrome/search.svg").size(22).flex_none().text_color(t.muted)),
           )
           .child(
             v_flex()

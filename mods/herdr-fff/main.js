@@ -15,10 +15,24 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { appHome, exec, focused, home, props, closeOverlay, run, notify, theme } from "herdr";
+import { appHome, exec, layout, settings, focused, home, props, closeOverlay, run, notify, theme } from "herdr";
 
 const ROWS = 12;
-const ROW_HEIGHT = 28;
+const ROW_HEIGHT = 30;
+
+// The glass panel: a dark tint with a rim that catches light toward the
+// bottom edge only, a serif prompt and rows only slightly lighter than the
+// panel, all in the theme's colors and the UI font.
+const INSET = 20;
+
+// The shown layout's look: its panes' corner radius, so the panel matches
+// the cards, and its `serif_font`, which herdr-glass sets.
+function look() {
+  const root = layout() ?? {};
+  const radius = (node) =>
+    node?.content?.pane?.radius ?? (node?.children ?? []).map(radius).find((r) => r != null);
+  return { radius: radius(root) ?? 16, serif: root.serif_font ?? "Crimson Pro" };
+}
 // How long typing pauses before a search runs.
 const DEBOUNCE_MS = 30;
 // How often the results are asked for again while the first scan runs.
@@ -165,10 +179,10 @@ export default class Finder extends View {
       .px(8)
       .gap(7)
       .items_center()
-      .rounded(7)
+      .rounded(10)
       .cursor_pointer()
-      .when(on, (el) => el.bg(t.hover))
-      .hover((s) => s.bg(t.hover))
+      .when(on, (el) => el.bg(t.selected))
+      .hover((s) => s.bg(on ? t.selected : t.hover))
       .on_click(() => {
         this.selected = index;
         this.open();
@@ -199,6 +213,7 @@ export default class Finder extends View {
 
   render() {
     const t = theme();
+    const k = look();
     const r = this.results;
     const hits = r?.hits ?? [];
     // The window of rows around the selection.
@@ -214,11 +229,16 @@ export default class Finder extends View {
           ? this.query ? "No changed file matches" : `No changes in ${repo}`
           : "No file matches";
 
-    return v_flex()
+    // The rim: the panel inset 1 px on the sides and bottom of a pale layer,
+    // none at the top, so the edge catches light toward the bottom.
+    return div()
       .id("herdr-fff")
       .w_full()
-      .text_size(13)
-      .text_color(t.foreground)
+      .rounded(k.radius)
+      .shadow_lg()
+      .bg(t.input)
+      .px(1)
+      .pb(1)
       .on_key_down((e, cx) => {
         const ctrl = e.modifiers.control;
         if (e.key === "escape") return this.close();
@@ -232,40 +252,47 @@ export default class Finder extends View {
         cx.stop_propagation();
         cx.notify();
       })
-      // The search field is the header, as the Files panel's title bar.
-      .child(
-        h_flex()
-          .h(42)
-          .flex_none()
-          .px(14)
-          .gap(8)
-          .items_center()
-          .border_b(1)
-          .border_color(t.border)
-          .child(svg("mods/workspace-chrome/search.svg").size(14).flex_none().text_color(t.muted))
-          .child(Input.new(this.input).flex_1().h_full().text_size(13).text_color(t.foreground))
-          .child(this.tabs(t)),
-      )
       .child(
         v_flex()
-          .p(6)
-          .when(shown.length > 0, (el) => el.children(shown.map((hit, i) => this.row(t, hit, first + i, first + i === this.selected))))
-          .when(!shown.length, (el) =>
-            el.child(div().p(8).text_size(12).text_color(r?.error ? t.ansi1 : t.dim).child(empty))),
-      )
-      .child(
-        h_flex()
-          .h(28)
-          .flex_none()
-          .px(14)
-          .gap(8)
-          .items_center()
-          .border_t(1)
-          .border_color(t.border)
-          .text_size(11)
-          .text_color(t.dim)
-          .child(div().flex_1().min_w(0).truncate().child(repo))
-          .when(hits.length > 0, (el) => el.child(`${hits.length}${hits.length === 100 ? "+" : ""} matches`)),
+          .w_full()
+          .rounded(k.radius)
+          .bg(t.popover)
+          .p(INSET)
+          .gap(12)
+          .when(Boolean(settings().ui_font), (el) => el.font_family(settings().ui_font))
+          .text_size(13)
+          .text_color(t.foreground)
+          // The serif prompt over a fine rule, the magnifier at the far right.
+          .child(
+            h_flex()
+              .flex_none()
+              .gap(8)
+              .pb(12)
+              .items_center()
+              .border_b(1)
+              .border_color(t.border)
+              .child(Input.new(this.input).flex_1().font_family(k.serif).font_weight(300).text_size(24).text_color(t.foreground))
+              .child(svg("mods/workspace-chrome/search.svg").size(18).flex_none().text_color(t.muted)),
+          )
+          .child(
+            v_flex()
+              .mx(-8)
+              .when(shown.length > 0, (el) => el.children(shown.map((hit, i) => this.row(t, hit, first + i, first + i === this.selected))))
+              .when(!shown.length, (el) =>
+                el.child(div().px(8).py(6).text_size(12).text_color(r?.error ? t.ansi1 : t.muted).child(empty))),
+          )
+          .child(
+            h_flex()
+              .flex_none()
+              .gap(8)
+              .items_center()
+              .text_size(11)
+              .text_color(t.muted)
+              .child(div().flex_none().child(repo))
+              .when(hits.length > 0, (el) => el.child(div().text_color(t.dim).child(`${hits.length}${hits.length === 100 ? "+" : ""} matches`)))
+              .child(div().flex_1())
+              .child(this.tabs(t)),
+          ),
       );
   }
 }
